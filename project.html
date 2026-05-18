@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AttendIQ — Smart Attendance Calculator</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="project.css">
+</head>
+<body>
+<div class="wrapper">
+  <header>
+    <div class="label-tag">Attendance Tracker</div>
+    <h1>Attend<span>.</span></h1>
+    <p class="subtitle">Multi-subject · Session logging · Projections · Heatmap · Scenarios</p>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('dashboard')">Dashboard</button>
+    <button class="tab" onclick="switchTab('subjects')">Subjects</button>
+    <button class="tab" onclick="switchTab('heatmap')">Heatmap</button>
+    <button class="tab" onclick="switchTab('simulate')">Simulate</button>
+  </div>
+
+  <!-- ════ DASHBOARD ════ -->
+  <div class="panel active" id="tab-dashboard">
+    <div class="result-card neutral" id="resultCard">
+      <div class="result-top">
+        <div class="pct-display neutral" id="pctDisplay">—%</div>
+        <div class="status-badge neutral" id="statusBadge">Enter data</div>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill neutral" id="barFill"></div>
+        <div class="threshold-marker" id="threshMarker" data-label="75%"></div>
+      </div>
+      <div class="stats-row">
+        <div class="stat"><div class="stat-val" id="statAttended">0</div><div class="stat-lbl">Attended</div></div>
+        <div class="stat"><div class="stat-val" id="statMissed">0</div><div class="stat-lbl">Missed</div></div>
+        <div class="stat"><div class="stat-val" id="statLate">0</div><div class="stat-lbl">Late</div></div>
+        <div class="stat"><div class="stat-val" id="statTotal">0</div><div class="stat-lbl">Total</div></div>
+      </div>
+      <div class="insight neutral" id="insightText">Fill in your attendance data below.</div>
+    </div>
+
+    <div class="can-miss-card">
+      <div class="can-miss-label">Classes you can still miss<br>&amp; stay above threshold</div>
+      <div class="can-miss-num neutral" id="canMissNum">—</div>
+    </div>
+
+    <div class="inputs-grid">
+      <div class="field">
+        <label>Classes Attended</label>
+        <input type="number" id="attended" min="0" placeholder="0" oninput="calculate()"/>
+        <div class="field-stepper">
+          <button class="step-btn" onclick="step('attended',-1)">−</button>
+          <button class="step-btn" onclick="step('attended',1)">+</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Total Classes Held</label>
+        <input type="number" id="total" min="0" placeholder="0" oninput="calculate()"/>
+        <div class="field-stepper">
+          <button class="step-btn" onclick="step('total',-1)">−</button>
+          <button class="step-btn" onclick="step('total',1)">+</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="threshold-row">
+      <label>Min. Threshold</label>
+      <input type="range" id="threshold" min="50" max="100" value="75" oninput="updateThreshold()"/>
+      <div class="threshold-val" id="thresholdVal">75%</div>
+    </div>
+
+    <div class="section-title" style="margin-bottom:8px">Log today's class</div>
+    <div class="log-btns">
+      <button class="log-btn present" onclick="logSession('present')">✓ Present</button>
+      <button class="log-btn late" onclick="logSession('late')">⏱ Late</button>
+      <button class="log-btn absent" onclick="logSession('absent')">✗ Absent</button>
+    </div>
+    <div class="session-log" id="sessionLog">
+      <div class="log-empty" id="logEmpty">No sessions logged yet.</div>
+    </div>
+
+    <div class="section-title" style="margin-bottom:8px">Quick Presets</div>
+    <div class="quick-grid">
+      <button class="qbtn" onclick="loadPreset(18,20)">18/20<span>90%</span></button>
+      <button class="qbtn" onclick="loadPreset(15,20)">15/20<span>75%</span></button>
+      <button class="qbtn" onclick="loadPreset(12,20)">12/20<span>60%</span></button>
+      <button class="qbtn" onclick="loadPreset(30,40)">30/40<span>75%</span></button>
+    </div>
+
+    <div class="proj-card" id="projCard" style="display:none">
+      <div class="proj-header"><span>Future Projection</span><span id="projSubtitle" style="color:var(--muted)"></span></div>
+      <div class="proj-row">
+        <div class="proj-cell head">+N classes</div>
+        <div class="proj-cell head">All present</div>
+        <div class="proj-cell head">50% present</div>
+        <div class="proj-cell head">All absent</div>
+      </div>
+      <div id="projBody"></div>
+    </div>
+
+    <div class="action-row">
+      <button class="act-btn outline" onclick="exportCSV()">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Export CSV
+      </button>
+      <button class="act-btn outline" onclick="copyReport()">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        Copy Report
+      </button>
+      <button class="act-btn danger" onclick="resetAll()">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.5"/></svg>
+        Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- ════ SUBJECTS ════ -->
+  <div class="panel" id="tab-subjects">
+    <div class="add-subject-form">
+      <input class="subj-input" id="newSubjName" placeholder="Subject name (e.g. Mathematics)" maxlength="40" onkeydown="if(event.key==='Enter')addSubject()"/>
+      <input type="number" class="num-input" id="newSubjAtt" placeholder="Att" min="0" onkeydown="if(event.key==='Enter')addSubject()"/>
+      <span style="color:var(--muted);font-size:13px">/</span>
+      <input type="number" class="num-input" id="newSubjTot" placeholder="Tot" min="0" onkeydown="if(event.key==='Enter')addSubject()"/>
+      <button class="add-btn" onclick="addSubject()">+ Add</button>
+    </div>
+
+    <div class="streak-row">
+      <div class="streak-card"><div class="streak-num" id="streakCurrent">—</div><div class="streak-lbl">Current Streak</div></div>
+      <div class="streak-card"><div class="streak-num" id="streakBest">—</div><div class="streak-lbl">Best Streak</div></div>
+      <div class="streak-card"><div class="streak-num" id="overallPct">—</div><div class="streak-lbl">Overall %</div></div>
+    </div>
+
+    <div class="subject-list" id="subjectList">
+      <div style="text-align:center;padding:28px;color:var(--muted);font-size:12px">No subjects added yet.</div>
+    </div>
+
+    <div class="threshold-row">
+      <label>Global Threshold</label>
+      <input type="range" id="threshold2" min="50" max="100" value="75" oninput="syncThreshold(this.value)"/>
+      <div class="threshold-val" id="thresholdVal2">75%</div>
+    </div>
+  </div>
+
+  <!-- ════ HEATMAP ════ -->
+  <div class="panel" id="tab-heatmap">
+    <div class="heatmap-wrap">
+      <div class="heatmap-title">
+        <span>Attendance Calendar — last 10 weeks</span>
+        <span>Click day to cycle status</span>
+      </div>
+      <div class="hm-days-label">
+        <div class="hm-dl">S</div><div class="hm-dl">M</div><div class="hm-dl">T</div>
+        <div class="hm-dl">W</div><div class="hm-dl">T</div><div class="hm-dl">F</div><div class="hm-dl">S</div>
+      </div>
+      <div class="heatmap-grid" id="heatmapGrid"></div>
+      <div class="hm-legend">
+        <div class="hm-leg"><div class="hm-leg-dot" style="background:var(--accent)"></div>Present</div>
+        <div class="hm-leg"><div class="hm-leg-dot" style="background:var(--yellow)"></div>Late</div>
+        <div class="hm-leg"><div class="hm-leg-dot" style="background:var(--red)"></div>Absent</div>
+        <div class="hm-leg"><div class="hm-leg-dot" style="background:var(--border)"></div>No data</div>
+      </div>
+    </div>
+
+    <div class="streak-row">
+      <div class="streak-card"><div class="streak-num" id="hmPresent">0</div><div class="streak-lbl">Present</div></div>
+      <div class="streak-card"><div class="streak-num" id="hmAbsent">0</div><div class="streak-lbl">Absent</div></div>
+      <div class="streak-card"><div class="streak-num" id="hmRate" style="color:var(--accent)">—</div><div class="streak-lbl">Rate</div></div>
+    </div>
+
+    <div class="action-row">
+      <button class="act-btn outline" onclick="fillHeatmapRandom()">🎲 Load Demo Data</button>
+      <button class="act-btn danger" onclick="clearHeatmap()">Clear All</button>
+    </div>
+  </div>
+
+  <!-- ════ SIMULATE ════ -->
+  <div class="panel" id="tab-simulate">
+    <div class="sim-card">
+      <div class="sim-title">Scenario Simulator</div>
+      <p style="font-size:11px;color:var(--muted);margin-bottom:14px">See how your attendance changes under different future scenarios.</p>
+
+      <div class="sim-row">
+        <span class="sim-label">Current attended</span>
+        <input type="number" class="sim-num" id="simAtt" placeholder="0" oninput="simulate()"/>
+      </div>
+      <div class="sim-row">
+        <span class="sim-label">Current total</span>
+        <input type="number" class="sim-num" id="simTot" placeholder="0" oninput="simulate()"/>
+      </div>
+      <div class="sim-row">
+        <span class="sim-label">Upcoming classes</span>
+        <input type="range" class="sim-range" id="simFuture" min="1" max="30" value="10" oninput="simulate()"/>
+        <span class="sim-val" id="simFutureVal">10</span>
+      </div>
+      <div class="sim-row">
+        <span class="sim-label">You'll attend</span>
+        <input type="range" class="sim-range" id="simRate" min="0" max="100" value="80" oninput="simulate()"/>
+        <span class="sim-val" id="simRateVal">80%</span>
+      </div>
+      <div class="sim-result" id="simResult">Enter values above to simulate.</div>
+    </div>
+
+    <div class="proj-card" id="whatifCard">
+      <div class="proj-header"><span>What-If Table</span><span style="color:var(--muted)">next 10 classes</span></div>
+      <div class="proj-row">
+        <div class="proj-cell head">Attend rate</div>
+        <div class="proj-cell head">Will attend</div>
+        <div class="proj-cell head">Final %</div>
+        <div class="proj-cell head">Status</div>
+      </div>
+      <div id="whatifBody"></div>
+    </div>
+
+    <div class="sim-card">
+      <div class="sim-title">Goal Calculator</div>
+      <p style="font-size:11px;color:var(--muted);margin-bottom:14px">How many classes do you need to attend to hit a target?</p>
+      <div class="sim-row">
+        <span class="sim-label">Current attended</span>
+        <input type="number" class="sim-num" id="goalAtt" placeholder="0" oninput="calcGoal()"/>
+      </div>
+      <div class="sim-row">
+        <span class="sim-label">Current total</span>
+        <input type="number" class="sim-num" id="goalTot" placeholder="0" oninput="calcGoal()"/>
+      </div>
+      <div class="sim-row">
+        <span class="sim-label">Target %</span>
+        <input type="range" class="sim-range" id="goalTarget" min="50" max="100" value="75" oninput="calcGoal()"/>
+        <span class="sim-val" id="goalTargetVal">75%</span>
+      </div>
+      <div class="sim-result" id="goalResult">Enter values above.</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+  <script src="project.js"></script>
+</body>
+</html>
